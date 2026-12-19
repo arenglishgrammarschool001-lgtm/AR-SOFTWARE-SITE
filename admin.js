@@ -126,13 +126,28 @@ function setTab(){
    '<label>Live demo link (your demo software)</label><input name="demoUrl" value="'+esc(s.demoUrl||'')+'" placeholder="https://your-demo.netlify.app"><small style="color:var(--mut)">Use a demo copy with sample data only, never the real school data.</small>'+
    '<div class="two"><div><label>Demo login email (optional)</label><input name="de" value="'+esc(dl.email||'')+'"></div><div><label>Demo login password (optional)</label><input name="dp" value="'+esc(dl.password||'')+'"></div></div>'+
    '<div class="note2" style="margin-top:12px">The demo login is shown publicly on the website. Use a demo account only, never a real password.</div>'+
-   '<label>Video link (YouTube, Vimeo or a direct .mp4 link)</label><input name="videoUrl" value="'+esc(s.videoUrl||'')+'" placeholder="https://www.youtube.com/watch?v=..."><div class="err" id="ge"></div><button class="btn btn-primary" style="margin-top:10px">Save settings</button></form></div>';
+   '<label>Video link (YouTube, Vimeo or a direct .mp4 link)</label><input name="videoUrl" value="'+esc(s.videoUrl||'')+'" placeholder="https://www.youtube.com/watch?v=..."><div class="err" id="ge"></div><button class="btn btn-primary" style="margin-top:10px">Save settings</button></form></div>'+
+   '<div class="panel" style="margin-top:18px"><h3 style="margin-bottom:6px">Screenshots</h3><p style="color:var(--mut)">These pictures show on your website. Upload your own and they change right away. No need to upload the website again.</p><div class="shotgrid" id="shots"></div><div class="err" id="shErr"></div></div>';
+  drawShots();
   $('#sg').onsubmit=function(ev){ev.preventDefault();var fd=new FormData(ev.target),g=function(k){return String(fd.get(k)||'').trim();};
     var du=g('demoUrl'),vu=g('videoUrl');
     if(du&&!AR.safeUrl(du)){$('#ge').textContent='Demo link must start with https://';return;}
     if(vu&&!AR.safeUrl(vu)){$('#ge').textContent='Video link must start with https://';return;}
-    draft.settings={demoUrl:du?AR.safeUrl(du):'',videoUrl:vu?AR.safeUrl(vu):'',demoLogin:{email:g('de'),password:g('dp')}};
+    draft.settings={demoUrl:du?AR.safeUrl(du):'',videoUrl:vu?AR.safeUrl(vu):'',demoLogin:{email:g('de'),password:g('dp')},shots:(draft.settings&&draft.settings.shots)||{}};
     persist('Settings saved');};
+}
+
+/* ----- screenshots (replace the pictures shown on the website) ----- */
+var SHOTS=[['dashboard','Dashboard'],['students','Students'],['attendance','Attendance'],['fees','Fees'],['defaulters','Fee defaulters'],['parents','Parents'],['results','Results'],['teachers','Teachers'],['reports','Reports'],['settings','Settings screen'],['rescard','Result card']];
+function shotImg(file,max){return new Promise(function(res,rej){var r=new FileReader();r.onerror=function(){rej(new Error('Could not read the image'));};r.onload=function(){var im=new Image();im.onerror=function(){rej(new Error('That file is not an image'));};im.onload=function(){var w=Math.min(max,im.width),h=Math.round(im.height*w/im.width),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);var d=c.toDataURL('image/webp',.8);if(d.indexOf('data:image/webp')!==0)d=c.toDataURL('image/jpeg',.82);res(d);};im.src=r.result;};r.readAsDataURL(file);});}
+function drawShots(){
+  var box=$('#shots');if(!box)return;var sh=(draft.settings&&draft.settings.shots)||{};
+  box.innerHTML=SHOTS.map(function(s){var cu=typeof sh[s[0]]==='string'&&sh[s[0]].indexOf('data:image/')===0;
+    return '<div class="shot"><img alt="" src="'+(cu?esc(sh[s[0]]):s[0]+'.webp')+'"><b>'+s[1]+'</b><label class="btn btn-ghost" style="cursor:pointer">'+(cu?'Change':'Upload')+' picture<input type="file" accept="image/*" data-k="'+s[0]+'" style="display:none"></label>'+(cu?'<button type="button" class="btn btn-ghost" data-r="'+s[0]+'">Use original</button>':'')+'</div>';}).join('');
+  box.querySelectorAll('input[type=file]').forEach(function(i){i.onchange=async function(){var f=i.files[0],k=i.dataset.k;if(!f)return;$('#shErr').textContent='';
+    try{var d=await shotImg(f,1100);draft.settings=draft.settings||{};draft.settings.shots=Object.assign({},draft.settings.shots||{});draft.settings.shots[k]=d;await persist('Picture saved');}
+    catch(x){$('#shErr').textContent=x.message;}drawShots();};});
+  box.querySelectorAll('[data-r]').forEach(function(b){b.onclick=async function(){var k=b.dataset.r;draft.settings.shots=Object.assign({},draft.settings.shots||{});delete draft.settings.shots[k];await persist('Original picture restored');drawShots();};});
 }
 /* open / close */
 function check(){if(location.hash==='#admin'){draft=null;open();}}
